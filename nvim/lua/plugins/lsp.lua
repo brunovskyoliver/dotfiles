@@ -96,7 +96,8 @@ return {
             })
 
             vim.lsp.config("clangd", {
-                cmd = { "clangd", "--background-index", "--clang-tidy", "--header-insertion=never" },
+                -- Precompiled headers live on disk instead of in RAM.
+                cmd = { "clangd", "--background-index", "--clang-tidy", "--header-insertion=never", "--pch-storage=disk" },
             })
 
             vim.lsp.config("html", { filetypes = { "html", "templ" } })
@@ -115,6 +116,8 @@ return {
                     "--extensionLogDirectory", vim.fs.joinpath(vim.uv.os_tmpdir(), "roslyn_ls/logs"),
                     "--stdio",
                 },
+                -- Smaller, workstation-style .NET heap: ~560 -> ~425 MB on ResQFlow.
+                cmd_env = { DOTNET_GCConserveMemory = "7", DOTNET_gcServer = "0", DOTNET_GCgen0size = "0x1000000" },
                 settings = {
                     ["csharp|completion"] = {
                         dotnet_show_completion_items_from_unimported_namespaces = true,
@@ -156,6 +159,38 @@ return {
                     local client = vim.lsp.get_client_by_id(e.data.client_id)
                     if client and client.name == "ruff" then
                         client.server_capabilities.hoverProvider = false
+                    end
+                end,
+            })
+
+            -- Stop servers when none of their buffers has been on screen for
+            -- 5 minutes; start them again when one of those buffers is shown.
+            local idle_timer, stopped = vim.uv.new_timer(), {}
+            local function stop_idle_servers()
+                local visible = {}
+                for _, win in ipairs(vim.api.nvim_list_wins()) do
+                    visible[vim.api.nvim_win_get_buf(win)] = true
+                end
+                for _, client in ipairs(vim.lsp.get_clients()) do
+                    local bufs = vim.tbl_keys(client.attached_buffers)
+                    if not vim.iter(bufs):any(function(b) return visible[b] end) then
+                        for _, b in ipairs(bufs) do
+                            stopped[b] = true
+                        end
+                        client:stop()
+                    end
+                end
+            end
+            vim.api.nvim_create_autocmd({ "BufHidden", "LspDetach" }, {
+                callback = function()
+                    idle_timer:start(5 * 60 * 1000, 0, vim.schedule_wrap(stop_idle_servers))
+                end,
+            })
+            vim.api.nvim_create_autocmd("BufWinEnter", {
+                callback = function(e)
+                    if stopped[e.buf] then
+                        stopped[e.buf] = nil
+                        vim.api.nvim_exec_autocmds("FileType", { group = "nvim.lsp.enable", buffer = e.buf })
                     end
                 end,
             })
