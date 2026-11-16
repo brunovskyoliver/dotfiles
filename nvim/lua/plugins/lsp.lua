@@ -14,7 +14,16 @@ local servers = {
     "texlab", "roslyn_ls",
 }
 
+-- Loading the registry costs memory every session, so only do it when a
+-- package directory is actually missing.
 local function install_missing()
+    local packages = vim.fn.stdpath("data") .. "/mason/packages/"
+    local missing = vim.iter(tools):any(function(name)
+        return not vim.uv.fs_stat(packages .. name)
+    end)
+    if not missing then
+        return
+    end
     local registry = require("mason-registry")
     registry.refresh(function()
         for _, name in ipairs(tools) do
@@ -35,19 +44,28 @@ return {
     {
         "neovim/nvim-lspconfig",
         event = { "BufReadPre", "BufNewFile" },
-        dependencies = { "mason-org/mason.nvim", "saghen/blink.cmp", "j-hui/fidget.nvim" },
+        dependencies = { "mason-org/mason.nvim", "saghen/blink.cmp" },
         config = function()
             require("mason").setup()
             install_missing()
-            require("fidget").setup({})
 
             vim.lsp.config("*", { capabilities = require("blink.cmp").get_lsp_capabilities() })
 
+            -- Indexing $VIMRUNTIME roughly doubles lua_ls memory; only Neovim
+            -- configs and plugins need it.
+            local nvim_config = vim.fn.resolve(vim.fn.stdpath("config"))
             vim.lsp.config("lua_ls", {
+                before_init = function(_, config)
+                    local root = config.root_dir and vim.fn.resolve(config.root_dir) or ""
+                    if vim.startswith(root, nvim_config) or vim.startswith(nvim_config, root .. "/")
+                        or vim.uv.fs_stat(root .. "/lua") then
+                        config.settings.Lua.workspace.library = { vim.env.VIMRUNTIME }
+                    end
+                end,
                 settings = {
                     Lua = {
                         runtime = { version = "LuaJIT" },
-                        workspace = { library = { vim.env.VIMRUNTIME }, checkThirdParty = false },
+                        workspace = { checkThirdParty = false },
                     },
                 },
             })
@@ -145,7 +163,6 @@ return {
             vim.diagnostic.config({ float = { source = true, header = "", prefix = "" } })
         end,
     },
-    { "j-hui/fidget.nvim" },
     {
         "stevearc/conform.nvim",
         event = "BufWritePre",
