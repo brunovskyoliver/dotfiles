@@ -1,10 +1,18 @@
-local panes = { "repl", "stacks", "scopes", "console", "watches", "breakpoints" }
+local netcoredbg = vim.fn.stdpath("data") .. "/mason/packages/netcoredbg/libexec/netcoredbg-arm64/netcoredbg"
+local pane_layout = {
+    repl = 2,
+    console = 2,
+    stacks = 1,
+    scopes = 1,
+    watches = 1,
+    breakpoints = 1,
+}
 
 local function toggle_ui(name)
     return function()
         local dapui = require("dapui")
         dapui.close()
-        dapui.toggle(vim.fn.index(panes, name) + 1)
+        dapui.toggle(pane_layout[name])
     end
 end
 
@@ -37,12 +45,30 @@ return {
             local dap, dapui = require("dap"), require("dapui")
             require("mason").setup()
 
-            local layouts = {}
-            for _, name in ipairs(panes) do
-                table.insert(layouts, { elements = { { id = name } }, size = 40, position = "right" })
-            end
-            dapui.setup({ layouts = layouts })
+            dapui.setup({
+                layouts = {
+                    {
+                        elements = {
+                            { id = "scopes", size = 0.52 },
+                            { id = "stacks", size = 0.24 },
+                            { id = "watches", size = 0.14 },
+                            { id = "breakpoints", size = 0.10 },
+                        },
+                        size = 30,
+                        position = "right",
+                    },
+                    {
+                        elements = {
+                            { id = "repl", size = 0.7 },
+                            { id = "console", size = 0.3 },
+                        },
+                        size = 8,
+                        position = "bottom",
+                    },
+                },
+            })
 
+            dap.listeners.after.event_initialized.dapui = dapui.open
             dap.listeners.before.event_terminated.dapui = dapui.close
             dap.listeners.before.event_exited.dapui = dapui.close
 
@@ -69,6 +95,16 @@ return {
                     delve = function(config)
                         table.insert(config.configurations, 1, file_args("file"))
                         table.insert(config.configurations, 1, file_args("file args"))
+                        require("mason-nvim-dap").default_setup(config)
+                    end,
+                    coreclr = function(config)
+                        if vim.fn.executable(netcoredbg) == 1 then
+                            config.adapters = {
+                                type = "executable",
+                                command = netcoredbg,
+                                args = { "--interpreter=vscode" },
+                            }
+                        end
                         require("mason-nvim-dap").default_setup(config)
                     end,
                 },
