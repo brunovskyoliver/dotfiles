@@ -1,6 +1,11 @@
 font-size = 21
 background-opacity = 0.85
 font-family="Fantasque Sans Mono Regular"
+# Linux knows the family only without "Regular"; macOS uses the line above.
+font-family="Fantasque Sans Mono"
 theme= TokyoNight
 auto-update="download"
 shell-integration-features = ssh-env,ssh-terminfo
+
+# Per-machine overrides (Linux font size), outside this repo. Missing on the Mac: ignored.
+config-file = ?~/.config/ghostty-local/config
