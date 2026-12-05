@@ -1,6 +1,9 @@
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:/usr/local/bin:$PATH
 
+# Omarchy (Linux): its PATH and OMARCHY_PATH, shared with bash and the session.
+[[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] && emulate sh -c 'source /usr/share/omarchy/default/bash/env-bootstrap'
+
 # Path to your oh-my-zsh installation.
 export PATH="/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH"
 export ZSH="$HOME/.oh-my-zsh"
@@ -37,7 +40,11 @@ alias sudo='sudo '
 alias gdb='arm-none-eabi-gdb'
 alias vim='nvim'
 locip() {
-  ifconfig | grep -Eo 'inet (192\.[0-9]+\.[0-9]+\.[0-9]+)' | awk '{print $2}' | xargs
+  if [[ $OSTYPE == darwin* ]]; then
+    ifconfig | grep -Eo 'inet (192\.[0-9]+\.[0-9]+\.[0-9]+)' | awk '{print $2}' | xargs
+  else
+    ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | xargs
+  fi
 }
 alias b='w3m "$(cat ~/.cache/last_url)" -o accept_encoding="identity;q=0"'
 alias n='echo "$(cat ~/.cache/preloaded_buffer)" | nvim -'
@@ -153,7 +160,11 @@ if [ -f '/Users/oliver/Documents/google-cloud-sdk/path.zsh.inc' ]; then . '/User
 if [ -f '/Users/oliver/Documents/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/oliver/Documents/google-cloud-sdk/completion.zsh.inc'; fi
 
 
-alias gcssh='gcloud compute ssh --zone "europe-north1-a" "debianvm" --project "podman-417414" && ssh-add -K -'
+if [[ $OSTYPE == darwin* ]]; then
+  alias gcssh='gcloud compute ssh --zone "europe-north1-a" "debianvm" --project "podman-417414" && ssh-add -K -'
+else
+  alias gcssh='gcloud compute ssh --zone "europe-north1-a" "debianvm" --project "podman-417414"'
+fi
 
 weather() {
   if [ -z "$1" ]; then
@@ -171,9 +182,11 @@ eval "$(zoxide init zsh)"
 #eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 export PATH="/opt/homebrew/opt/tcl-tk/bin:$PATH"
 export PATH="/usr/local/bin:$PATH"
-export LDFLAGS="-L/opt/homebrew/opt/tcl-tk/lib"
-export CPPFLAGS="-I/opt/homebrew/opt/tcl-tk/include"
-export PKG_CONFIG_PATH="/opt/homebrew/opt/tcl-tk/lib/pkgconfig"
+if [[ $OSTYPE == darwin* ]]; then
+  export LDFLAGS="-L/opt/homebrew/opt/tcl-tk/lib"
+  export CPPFLAGS="-I/opt/homebrew/opt/tcl-tk/include"
+  export PKG_CONFIG_PATH="/opt/homebrew/opt/tcl-tk/lib/pkgconfig"
+fi
 export PATH="/usr/local/bin:$PATH"
 export PATH="/Library/Frameworks/Mono.framework/Versions/6.12.0/bin:$PATH"
 t() { command tre -l "3" "$@" -e && source "/tmp/tre_aliases_$USER" 2>/dev/null; }
@@ -240,3 +253,8 @@ export LLAMA_CPP_BASE_URL="http://127.0.0.1:8443"
 if command -v security >/dev/null 2>&1; then
   export EXPLABS_API_KEY="${EXPLABS_API_KEY:-$(security find-generic-password -a "$USER" -s "EXPLABS_API_KEY" -w 2>/dev/null)}"
 fi
+
+# Linux: mise (Omarchy's tool manager), and secrets kept out of git
+# (the Keychain lookup above only runs on macOS).
+command -v mise >/dev/null 2>&1 && eval "$(mise activate zsh)"
+[[ -r ~/.config/zsh/secrets.zsh ]] && source ~/.config/zsh/secrets.zsh
