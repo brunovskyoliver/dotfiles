@@ -45,13 +45,6 @@ return {
         end,
     },
     {
-        "mbbill/undotree",
-        keys = { { "<leader>u", function()
-            vim.cmd.UndotreeToggle()
-            vim.cmd.UndotreeFocus()
-        end } },
-    },
-    {
         "tpope/vim-fugitive",
         cmd = { "Git", "G", "Gdiffsplit", "Gvdiffsplit" },
         keys = {

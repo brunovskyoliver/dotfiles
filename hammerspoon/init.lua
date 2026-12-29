@@ -333,10 +333,18 @@ local function pipToFocusedWorkspace(win)
 		async.run(aerospaceBin, { "list-workspaces", "--focused" }, 5, function(code, out)
 			local ws = (out or ""):gsub("%s+$", "")
 			if code ~= 0 or ws == "" or ws == "OmacVM" then return end
-			async.run(aerospaceBin, { "list-windows", "--workspace", ws, "--format", "%{window-id}" }, 5,
-				function(c2, ids)
-					if c2 == 0 and (("\n" .. (ids or "")):find("\n" .. id .. "\n", 1, true)) then return end
-					async.run(aerospaceBin, { "move-node-to-workspace", "--window-id", tostring(id), ws }, 5)
+			-- With experimental-native-tabs, AeroSpace uses its own window ids; translate from the macOS id.
+			async.run(aerospaceBin, { "list-windows", "--all", "--format", "%{window-id-native} %{window-id} %{workspace}" }, 5,
+				function(c2, out2)
+					if c2 ~= 0 then return end
+					for native, aeroId, winWs in (out2 or ""):gmatch("(%d+) (%d+) ([^\n]+)") do
+						if tonumber(native) == id then
+							if winWs ~= ws then
+								async.run(aerospaceBin, { "move-node-to-workspace", "--window-id", aeroId, ws }, 5)
+							end
+							return
+						end
+					end
 				end)
 		end)
 	end)
