@@ -46,6 +46,27 @@ return {
             dap.listeners.before.event_terminated.dapui = dapui.close
             dap.listeners.before.event_exited.dapui = dapui.close
 
+            -- Without codelldb, use gdb's built-in DAP server for C, C++ and Rust.
+            local codelldb = vim.fn.stdpath("data") .. "/mason/packages/codelldb"
+            if not vim.uv.fs_stat(codelldb) and vim.fn.executable("gdb") == 1 then
+                dap.adapters.gdb = { type = "executable", command = "gdb", args = { "--interpreter=dap" } }
+                local launch = {
+                    type = "gdb", name = "GDB: Launch", request = "launch", cwd = "${workspaceFolder}",
+                    program = function()
+                        return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/", "file")
+                    end,
+                }
+                local launch_args = vim.tbl_extend("force", launch, {
+                    name = "GDB: Launch (args)",
+                    args = function()
+                        return vim.split(vim.fn.input("Args: "), " +", { trimempty = true })
+                    end,
+                })
+                for _, ft in ipairs({ "c", "cpp", "rust" }) do
+                    dap.configurations[ft] = { launch, launch_args }
+                end
+            end
+
             local function file_args(name)
                 return {
                     type = "delve", name = name, request = "launch", program = "${file}",

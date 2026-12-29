@@ -14,6 +14,21 @@ local servers = {
     "texlab", "roslyn_ls",
 }
 
+-- Mason bundles a runtime or TypeScript copy with each of these. Skip its
+-- package where a smaller system one is already on PATH.
+local system_tools = {
+    ["html-lsp"] = "vscode-html-language-server",
+    ["css-lsp"] = "vscode-css-language-server",
+    ["json-lsp"] = "vscode-json-language-server",
+    ["basedpyright"] = "basedpyright-langserver",
+    ["clangd"] = "clangd",
+    ["codelldb"] = "gdb", -- see the gdb adapter in debug.lua
+}
+tools = vim.tbl_filter(function(name)
+    local bin = system_tools[name]
+    return not (bin and vim.fn.executable(bin) == 1)
+end, tools)
+
 -- Loading the registry costs memory every session, so only do it when a
 -- package directory is actually missing.
 local function install_missing()
